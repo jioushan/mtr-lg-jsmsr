@@ -124,26 +124,6 @@
     <script type="module" src="/src/main.tsx"></script>
     <!-- Cloudflare Turnstile -->
     <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
-    <script>
-      // Turnstile callback
-      window.onTurnstileSuccess = function(token) {
-        // This will be overridden by React
-        console.log('Turnstile verified');
-      };
-      // Render Turnstile widget when ready
-      window.addEventListener('load', function() {
-        if (window.turnstile) {
-          window.turnstile.render('#turnstile-widget', {
-            sitekey: 'YOUR_TURNSTILE_SITE_KEY', // Replace with your site key
-            callback: function(token) {
-              if (window.onTurnstileSuccess) {
-                window.onTurnstileSuccess(token);
-              }
-            },
-          });
-        }
-      });
-    </script>
     <noscript>
       <style>
         /* JavaScript禁用時的回退主題 */

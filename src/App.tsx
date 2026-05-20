@@ -1,6 +1,8 @@
-import React, { useState, useCallback, useEffect } from "react";
+import React, { useState, useCallback, useEffect, useRef } from "react";
 import "./App.css";
 import ThemeToggle from "./components/ThemeToggle.tsx";
+
+declare const __COMMIT_HASH__: string;
 
 type QueryType = 'mtr' | 'ping' | 'traceroute' | 'bgp';
 
@@ -25,6 +27,9 @@ interface NodeInfo {
 
 // CF Worker API base URL
 const API_BASE = 'https://api.lg.jsmsr.eu.org';
+
+// Cloudflare Turnstile sitekey
+const TURNSTILE_SITEKEY = '0x4AAAAAACFaKo3lo6IvkSNE';
 
 const QUERY_LABELS: Record<QueryType, string> = {
   mtr: 'MTR Trace',
@@ -140,6 +145,10 @@ const App: React.FC = () => {
 
   // Turnstile
   const [turnstileToken, setTurnstileToken] = useState<string>("");
+  const [turnstileReady, setTurnstileReady] = useState(false);
+  const [verifying, setVerifying] = useState(false);
+  const turnstileWidgetId = useRef<string | null>(null);
+  const pendingQuery = useRef(false);
 
   // Fetch available nodes on mount
   useEffect(() => {
@@ -168,20 +177,40 @@ const App: React.FC = () => {
   };
 
   const initTurnstile = () => {
-    // Turnstile widget will be rendered by the script in index.html
-    // We just need to listen for the callback
-    (window as any).onTurnstileSuccess = (token: string) => {
-      setTurnstileToken(token);
+    const tryRender = () => {
+      const ts = (window as any).turnstile;
+      if (!ts) {
+        setTimeout(tryRender, 200);
+        return;
+      }
+      turnstileWidgetId.current = ts.render('#turnstile-widget', {
+        sitekey: TURNSTILE_SITEKEY,
+        size: 'invisible',
+        callback: (token: string) => {
+          setTurnstileToken(token);
+          setTurnstileReady(true);
+          setVerifying(false);
+          if (pendingQuery.current) {
+            pendingQuery.current = false;
+            fetchDataRef.current();
+          }
+        },
+      });
     };
+    tryRender();
   };
+
+  const fetchDataRef = useRef<() => void>(() => {});
 
   const getSelectedNodeInfo = useCallback(() => {
     return nodes.find(n => n.id === selectedNode);
   }, [nodes, selectedNode]);
 
-  const fetchData = useCallback(async () => {
+  const doFetch = useCallback(async () => {
     if (ip.trim() === "" || !selectedNode) return;
     setLoading(true);
+    setTurnstileToken("");
+    setTurnstileReady(false);
     setResolvedIP("");
     setTracerouteHops([]);
 
@@ -231,6 +260,23 @@ const App: React.FC = () => {
       setLoading(false);
     }
   }, [ip, queryType, selectedNode, selectedInterface, turnstileToken]);
+
+  useEffect(() => {
+    fetchDataRef.current = doFetch;
+  }, [doFetch]);
+
+  const fetchData = useCallback(() => {
+    if (!turnstileReady) {
+      pendingQuery.current = true;
+      setVerifying(true);
+      const ts = (window as any).turnstile;
+      if (ts && turnstileWidgetId.current) {
+        ts.execute(turnstileWidgetId.current);
+      }
+      return;
+    }
+    doFetch();
+  }, [turnstileReady, doFetch]);
 
   const handleKeyDown = useCallback((event: React.KeyboardEvent<HTMLInputElement>) => {
     if (event.key === "Enter") {
@@ -353,12 +399,12 @@ const App: React.FC = () => {
                 </div>
               )}
 
-              {/* Turnstile widget placeholder */}
-              <div id="turnstile-widget" className="my-2"></div>
+              {/* Turnstile widget (invisible) */}
+              <div id="turnstile-widget" className="hidden"></div>
 
               <button
                 onClick={fetchData}
-                disabled={loading || !selectedNode}
+                disabled={loading || verifying || !selectedNode}
                 className="glass w-full sm:w-auto sm:px-6 py-3 sm:py-4 mt-3 rounded-xl font-medium transition-all duration-200 hover:scale-105 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed text-sm sm:text-base"
                 style={{
                   background: 'var(--bg-secondary)',
@@ -367,7 +413,7 @@ const App: React.FC = () => {
                   boxShadow: 'var(--shadow-primary) 0 4px 16px',
                 }}
               >
-                {loading ? "Querying..." : "Query"}
+                {loading ? "Querying..." : verifying ? "Verifying..." : "Query"}
               </button>
             </div>
           </div>
@@ -479,6 +525,9 @@ const App: React.FC = () => {
         <div className="text-center max-w-7xl mx-auto px-3 sm:px-6">
           <p className="text-xs sm:text-sm" style={{ color: 'var(--text-secondary)' }}>
             © 2019-{new Date().getFullYear()} JSMSR Network. All rights reserved.
+          </p>
+          <p className="text-xs mt-1 font-mono" style={{ color: 'var(--text-secondary)', opacity: 0.6 }}>
+            {__COMMIT_HASH__}
           </p>
         </div>
       </footer>
