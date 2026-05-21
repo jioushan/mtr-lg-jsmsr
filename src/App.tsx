@@ -265,6 +265,7 @@ const App: React.FC = () => {
     setVerifying(true);
     const ts = (window as any).turnstile;
     if (ts && turnstileWidgetId.current) {
+      ts.reset(turnstileWidgetId.current);
       ts.execute(turnstileWidgetId.current);
     } else {
       // Turnstile not loaded — proceed without token
