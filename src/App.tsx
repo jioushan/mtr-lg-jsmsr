@@ -184,8 +184,8 @@ const App: React.FC = () => {
       }
       turnstileWidgetId.current = ts.render('#turnstile-widget', {
         sitekey: TURNSTILE_SITEKEY,
-        size: 'compact',
-        appearance: 'interaction-only',
+        size: 'normal',
+        appearance: 'always',
         callback: (token: string) => {
           turnstileTokenRef.current = token;
           setVerifying(false);
@@ -396,8 +396,8 @@ const App: React.FC = () => {
                 </div>
               )}
 
-              {/* Turnstile widget — visually hidden but functional */}
-              <div id="turnstile-widget" style={{ position: 'absolute', opacity: 0, height: 0, overflow: 'hidden' }}></div>
+              {/* Turnstile widget — must be visible for Safari iframe access */}
+              <div id="turnstile-widget" className="mt-2"></div>
 
               <button
                 onClick={fetchData}
