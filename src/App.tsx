@@ -144,8 +144,7 @@ const App: React.FC = () => {
   const [selectedInterface, setSelectedInterface] = useState<string>("");
 
   // Turnstile
-  const [turnstileToken, setTurnstileToken] = useState<string>("");
-  const [turnstileReady, setTurnstileReady] = useState(false);
+  const turnstileTokenRef = useRef<string>("");
   const [verifying, setVerifying] = useState(false);
   const turnstileWidgetId = useRef<string | null>(null);
   const pendingQuery = useRef(false);
@@ -187,12 +186,11 @@ const App: React.FC = () => {
         sitekey: TURNSTILE_SITEKEY,
         size: 'invisible',
         callback: (token: string) => {
-          setTurnstileToken(token);
-          setTurnstileReady(true);
+          turnstileTokenRef.current = token;
           setVerifying(false);
           if (pendingQuery.current) {
             pendingQuery.current = false;
-            fetchDataRef.current();
+            doFetchRef.current();
           }
         },
       });
@@ -200,7 +198,7 @@ const App: React.FC = () => {
     tryRender();
   };
 
-  const fetchDataRef = useRef<() => void>(() => {});
+  const doFetchRef = useRef<() => void>(() => {});
 
   const getSelectedNodeInfo = useCallback(() => {
     return nodes.find(n => n.id === selectedNode);
@@ -209,8 +207,6 @@ const App: React.FC = () => {
   const doFetch = useCallback(async () => {
     if (ip.trim() === "" || !selectedNode) return;
     setLoading(true);
-    setTurnstileToken("");
-    setTurnstileReady(false);
     setResolvedIP("");
     setTracerouteHops([]);
 
@@ -219,7 +215,7 @@ const App: React.FC = () => {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "cf-turnstile-response": turnstileToken,
+          "cf-turnstile-response": turnstileTokenRef.current,
         },
         body: JSON.stringify({
           nodeId: selectedNode,
@@ -259,24 +255,26 @@ const App: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, [ip, queryType, selectedNode, selectedInterface, turnstileToken]);
+  }, [ip, queryType, selectedNode, selectedInterface]);
 
   useEffect(() => {
-    fetchDataRef.current = doFetch;
+    doFetchRef.current = doFetch;
   }, [doFetch]);
 
   const fetchData = useCallback(() => {
-    if (!turnstileReady) {
-      pendingQuery.current = true;
-      setVerifying(true);
-      const ts = (window as any).turnstile;
-      if (ts && turnstileWidgetId.current) {
-        ts.execute(turnstileWidgetId.current);
-      }
-      return;
+    // Always execute Turnstile to get a fresh token
+    pendingQuery.current = true;
+    setVerifying(true);
+    const ts = (window as any).turnstile;
+    if (ts && turnstileWidgetId.current) {
+      ts.execute(turnstileWidgetId.current);
+    } else {
+      // Turnstile not loaded — proceed without token
+      pendingQuery.current = false;
+      setVerifying(false);
+      doFetch();
     }
-    doFetch();
-  }, [turnstileReady, doFetch]);
+  }, [doFetch]);
 
   const handleKeyDown = useCallback((event: React.KeyboardEvent<HTMLInputElement>) => {
     if (event.key === "Enter") {
@@ -399,8 +397,8 @@ const App: React.FC = () => {
                 </div>
               )}
 
-              {/* Turnstile widget (invisible) */}
-              <div id="turnstile-widget" className="hidden"></div>
+              {/* Turnstile widget — must not be display:none or invisible mode breaks */}
+              <div id="turnstile-widget" style={{ height: 0, overflow: 'hidden' }}></div>
 
               <button
                 onClick={fetchData}
