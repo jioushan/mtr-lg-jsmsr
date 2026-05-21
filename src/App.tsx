@@ -184,7 +184,8 @@ const App: React.FC = () => {
       }
       turnstileWidgetId.current = ts.render('#turnstile-widget', {
         sitekey: TURNSTILE_SITEKEY,
-        size: 'invisible',
+        size: 'compact',
+        appearance: 'interaction-only',
         callback: (token: string) => {
           turnstileTokenRef.current = token;
           setVerifying(false);
@@ -397,8 +398,8 @@ const App: React.FC = () => {
                 </div>
               )}
 
-              {/* Turnstile widget — must not be display:none or invisible mode breaks */}
-              <div id="turnstile-widget" style={{ height: 0, overflow: 'hidden' }}></div>
+              {/* Turnstile widget — hidden via CSS, execute-only appearance */}
+              <div id="turnstile-widget" style={{ position: 'absolute', opacity: 0, pointerEvents: 'none', height: 0, overflow: 'hidden' }}></div>
 
               <button
                 onClick={fetchData}
