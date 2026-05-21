@@ -148,11 +148,11 @@ const App: React.FC = () => {
   const [verifying, setVerifying] = useState(false);
   const turnstileWidgetId = useRef<string | null>(null);
   const pendingQuery = useRef(false);
+  const doFetchRef = useRef<() => void>(() => {});
 
   // Fetch available nodes on mount
   useEffect(() => {
     fetchNodes();
-    // Initialize Turnstile
     initTurnstile();
   }, []);
 
@@ -198,8 +198,6 @@ const App: React.FC = () => {
     };
     tryRender();
   };
-
-  const doFetchRef = useRef<() => void>(() => {});
 
   const getSelectedNodeInfo = useCallback(() => {
     return nodes.find(n => n.id === selectedNode);
@@ -263,7 +261,6 @@ const App: React.FC = () => {
   }, [doFetch]);
 
   const fetchData = useCallback(() => {
-    // Always execute Turnstile to get a fresh token
     pendingQuery.current = true;
     setVerifying(true);
     const ts = (window as any).turnstile;
@@ -398,8 +395,8 @@ const App: React.FC = () => {
                 </div>
               )}
 
-              {/* Turnstile widget — hidden via CSS, execute-only appearance */}
-              <div id="turnstile-widget" style={{ position: 'absolute', opacity: 0, pointerEvents: 'none', height: 0, overflow: 'hidden' }}></div>
+              {/* Turnstile widget — visually hidden but functional */}
+              <div id="turnstile-widget" style={{ position: 'absolute', opacity: 0, height: 0, overflow: 'hidden' }}></div>
 
               <button
                 onClick={fetchData}
